@@ -23,7 +23,7 @@ Five expanding-window folds cover August through December 2024. Both models were
 | 2024-11 | 645 | 4,256 | 4,007 |
 | 2024-12 | 744 | 10,874 | 7,366 |
 
-The five prespecified holiday dates each had 24 common hours, assigned by the local start of the delivery hour. December 25 had ridge MAE of 11,757 MW versus 5,766 MW for weekly persistence. The [saved results](docs/rolling-v2-results.json) give errors by holiday, by horizon (1–24 hours), and by month, along with each selected alpha and model digest.
+The five prespecified holiday dates each had 24 common hours, assigned by the local start of the delivery hour. December 25 had ridge MAE of 11,757 MW versus 5,766 MW for weekly persistence. The [saved results](docs/rolling-v2-results.json) give errors by holiday, by horizon (1â€“24 hours), and by month, along with each selected alpha and model digest.
 
 Run `python -m eia930.rolling --csv PATH_TO_PINNED_CSV`. The [protocol](docs/rolling-v2-protocol.json) fixes the months, two-hour assumed observation delay, and tuning windows. Each fold selects alpha on earlier dates only. The snapshot contains final published values. Revisions since each forecast date can affect lag inputs and targets, and this replay has no historical publication-time vintages. November and December overlap the original experiment.
 
