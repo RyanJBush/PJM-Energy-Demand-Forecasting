@@ -1,0 +1,10 @@
+{
+  "snapshot_sha256": "a602a8e577cfdd2fa3083413eaa4dd8ba7f0d2b26a2986f8f6d22917465ea49f",
+  "ba": "PJM",
+  "fit_start": "2024-07-09",
+  "test_months": ["2024-08", "2024-09", "2024-10", "2024-11", "2024-12"],
+  "tune_days": 10,
+  "delay_hours": 2,
+  "holiday_interval_start_dates_ny": ["2024-09-02","2024-10-14","2024-11-11","2024-11-28","2024-12-25"],
+  "protocol": "Expanding fit window; ten tuning origin dates before each calendar month. Leave a full origin date unused between fit/tune and tune/test for delayed outcomes. Reuse the original ridge alpha grid, features, weekly forecast, and common-row MAE/RMSE. Report common-row coverage by fold, per-horizon errors and errors on each prespecified local holiday date."
+}

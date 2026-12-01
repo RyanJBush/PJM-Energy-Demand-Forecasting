@@ -99,9 +99,8 @@ def features(c: Case) -> list:
     return raw_features(c.lag48, c.lag168, c.slot.horizon, c.slot.target)
 
 
-def assert_no_test_leakage(cases: list) -> None:
+def assert_no_test_leakage(cases: list, boundary: datetime = PERIODS["test"][0]) -> None:
     """Nothing used for fitting or tuning may reach into the test period."""
-    boundary = PERIODS["test"][0]
     for c in cases:
         assert c.slot.target <= boundary and c.src48 < boundary and c.src168 < boundary, \
             f"leakage: {c.slot.target} reaches the test period"
@@ -115,6 +114,8 @@ class FrozenModel:
     alpha: float
     fit_rows: int
     tune_rows: int
+    fit_origins: tuple = PERIODS["fit"]
+    tune_origins: tuple = PERIODS["tune"]
 
     def verify(self) -> None:
         if self.model.digest() != self.digest:
@@ -123,8 +124,8 @@ class FrozenModel:
     def to_json(self) -> dict:
         return {"run_type": RUN_TYPE, "digest_sha256": self.digest, "alpha": self.alpha,
                 "fit_rows": self.fit_rows, "tune_rows": self.tune_rows,
-                "fit_origins": [f"{d:%Y-%m-%d}" for d in PERIODS["fit"]],
-                "tune_origins": [f"{d:%Y-%m-%d}" for d in PERIODS["tune"]],
+                "fit_origins": [f"{d:%Y-%m-%d}" for d in self.fit_origins],
+                "tune_origins": [f"{d:%Y-%m-%d}" for d in self.tune_origins],
                 "model": self.model.params()}
 
 
@@ -163,11 +164,13 @@ class Simulation:
 
 
 def run_simulation(obs: Observations, delay_hours: int = 2, on_freeze=None,
-                   expect_common: int | None = None) -> Simulation:
-    fit_all = build_cases(obs, *PERIODS["fit"], delay_hours)
-    tune_all = build_cases(obs, *PERIODS["tune"], delay_hours)
+                   expect_common: int | None = None, *, periods=None) -> Simulation:
+    periods = PERIODS if periods is None else periods
+    fit_all = build_cases(obs, *periods["fit"], delay_hours)
+    tune_all = build_cases(obs, *periods["tune"], delay_hours)
     fit_rows, tune_rows = usable(fit_all), usable(tune_all)
-    assert_no_test_leakage(fit_rows + tune_rows)
+    assert_no_test_leakage(fit_rows, periods["tune"][0] - delay_hours * HOUR)
+    assert_no_test_leakage(fit_rows + tune_rows, periods["test"][0] - delay_hours * HOUR)
     if not fit_rows or not tune_rows:
         raise ValueError("no usable fit or tune rows")
 
@@ -183,13 +186,14 @@ def run_simulation(obs: Observations, delay_hours: int = 2, on_freeze=None,
     # ---- refit on both blocks with the chosen alpha, then freeze BEFORE reading any test row
     both = fit_rows + tune_rows
     model = Prepared([features(c) for c in both], [c.actual for c in both]).fit(best_alpha)
-    frozen = FrozenModel(model, model.digest(), best_alpha, len(fit_rows), len(tune_rows))
+    frozen = FrozenModel(model, model.digest(), best_alpha, len(fit_rows), len(tune_rows),
+                         periods["fit"], periods["tune"])
     if on_freeze:
         on_freeze(frozen)
 
     # ---- test: baseline and ridge on the same rows
     frozen.verify()
-    t0, t1 = PERIODS["test"]
+    t0, t1 = periods["test"]
     cases = build_cases(obs, t0, t1, delay_hours)
     base = run_baseline(obs, Config(t0, t1, delay_hours=delay_hours))
     paired = []
@@ -212,11 +216,11 @@ def run_simulation(obs: Observations, delay_hours: int = 2, on_freeze=None,
             "No output files were written or changed.")
     sim = Simulation(obs, delay_hours, validation, val_base, frozen, len(fit_rows), len(tune_rows),
                      paired, {})
-    sim.summary = summarize(sim, expect_common)
+    sim.summary = summarize(sim, expect_common, periods)
     return sim
 
 
-def summarize(sim: Simulation, expect_common: int | None) -> dict:
+def summarize(sim: Simulation, expect_common: int | None, periods=None) -> dict:
     p = sim.paired
     common = [x for x in p if x.in_common]
     be = [x.baseline - x.case.actual for x in common]
@@ -250,7 +254,7 @@ def summarize(sim: Simulation, expect_common: int | None) -> dict:
     return {
         "run_type": RUN_TYPE,
         "ba": sim.obs.ba, "snapshot_sha256": sim.obs.sha256, "delay_hours": sim.delay_hours,
-        "periods": {k: [f"{a:%Y-%m-%d}", f"{b:%Y-%m-%d}"] for k, (a, b) in PERIODS.items()},
+        "periods": {k: [f"{a:%Y-%m-%d}", f"{b:%Y-%m-%d}"] for k, (a, b) in (PERIODS if periods is None else periods).items()},
         "fit_rows": sim.fit_cases, "tune_rows": sim.tune_cases,
         "alpha_grid": list(ALPHAS), "chosen_alpha": sim.frozen.alpha,
         "frozen_digest_sha256": sim.frozen.digest,

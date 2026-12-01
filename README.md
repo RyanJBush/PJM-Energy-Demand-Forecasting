@@ -11,6 +11,22 @@ frozen Ridge regression model on PJM data from EIA-930.
 not a live forecast and not evidence of real-time performance. Python standard library only (plus `tzdata` on
 Windows). Tested on Windows 11 with Python 3.12.5 and 3.13.7.
 
+## Rolling monthly backtests
+
+Five expanding-window folds cover August through December 2024. Both models were scored on the same 3,597 hourly targets. Ridge had lower mean absolute error in August, November and December. Weekly persistence had lower error in September and October.
+
+| Test month | Common hours | Weekly MAE (MW) | Ridge MAE (MW) |
+|---|---:|---:|---:|
+| 2024-08 | 744 | 13,682 | 9,056 |
+| 2024-09 | 720 | 10,038 | 10,144 |
+| 2024-10 | 744 | 3,704 | 4,222 |
+| 2024-11 | 645 | 4,256 | 4,007 |
+| 2024-12 | 744 | 10,874 | 7,366 |
+
+The five prespecified holiday dates each had 24 common hours, assigned by the local start of the delivery hour. December 25 had ridge MAE of 11,757 MW versus 5,766 MW for weekly persistence. The [saved results](docs/rolling-v2-results.json) give errors by holiday, by horizon (1–24 hours), and by month, along with each selected alpha and model digest.
+
+Run `python -m eia930.rolling --csv PATH_TO_PINNED_CSV`. The [protocol](docs/rolling-v2-protocol.json) fixes the months, two-hour assumed observation delay, and tuning windows. Each fold selects alpha on earlier dates only. The snapshot contains final published values. Revisions since each forecast date can affect lag inputs and targets, and this replay has no historical publication-time vintages. November and December overlap the original experiment.
+
 ## Result on the shared scoring set
 
 PJM, daily forecast origins 2024-11-01 .. 2024-12-31 at 00:00 UTC, 24 hourly targets each (horizon 1-24 h).
