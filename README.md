@@ -85,6 +85,9 @@ python -m venv .venv
 `requirements-dev.txt` installs `pytest` and `tzdata` (Windows has no built-in IANA time zone database). The last
 command runs the synthetic tests; three opt-in real-snapshot checks are reported as skipped until you set
 `EIA930_SNAPSHOT_CSV` (step 3).
+On December 1, 2026 this gave 108 passed and 3 skipped (Windows, Python 3.13). That count includes five synthetic
+checks in `tests/test_rolling.py` for the rolling fold windows and the checksum refusal. With the snapshot set, 111 tests are
+expected to pass; that run was not repeated for this change.
 
 ### 2. Data
 
